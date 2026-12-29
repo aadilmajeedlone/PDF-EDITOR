@@ -48,7 +48,7 @@ dialog::backdrop{background:#1c223366}#sig{border:1px dashed #9aa3b2;border-radi
 <body>
 <header>
  <span class="brand"><i></i>PDF Editor</span>
- <label class="btn">Open files<input id="file" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.docx,.xlsx,.xls,.csv,.txt,.md"></label>
+ <label class="btn">Open files<input id="file" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.docx,.xlsx,.xls,.csv,.txt,.md,.pptx"></label>
  <button id="undo" title="Ctrl+Z">↶ Undo</button><button id="redo" title="Ctrl+Y">↷ Redo</button>
  <span class="grow"></span>
  <button id="prev" title="Previous page">‹</button><span id="pageNo" class="muted">No document</span><button id="next" title="Next page">›</button>
@@ -57,20 +57,20 @@ dialog::backdrop{background:#1c223366}#sig{border:1px dashed #9aa3b2;border-radi
  <div class="menu"><button id="expBtn">Export ▾</button><div id="expMenu" hidden>
   <button id="compress">Smaller PDF (compressed)</button><button id="extract">Ticked pages as PDF</button><button id="split">Split: every page (ZIP)</button>
   <button id="toWord">Word (.docx)</button><button id="toXls">Excel (.xlsx)</button><button id="toTxt">Plain text (.txt)</button>
-  <button id="toPng">This page as PNG</button><button id="allPng">All pages as PNG (ZIP)</button>
+  <button id="toPng">This page as PNG</button><button id="toJpg">This page as JPG / resize</button><button id="allPng">All pages as PNG (ZIP)</button>
   <label><input id="flat" type="checkbox"> Flatten when saving</label></div></div>
  <button id="save" class="primary">Save PDF</button>
 </header>
 <main>
  <nav>
   <button data-tool="select" class="on"><b>↖</b>Select</button><button data-tool="edit"><b>✎</b>Edit text</button><button data-tool="text"><b>T</b>Add text</button>
-  <label class="btn"><b>▣</b>Image<input id="img" type="file" accept="image/*"></label><button id="signBtn"><b>✍</b>Sign</button><button id="stampBtn"><b>✔</b>Stamp</button>
+  <label class="btn"><b>▣</b>Image<input id="img" type="file" accept="image/*"></label><button id="signBtn"><b>✍</b>Sign</button><button id="stampBtn"><b>✔</b>Stamp</button><button id="geoBtn"><b>⌖</b>Geo tag</button>
   <button data-tool="mark"><b>▰</b>Highlight</button><button data-tool="draw"><b>〰</b>Pen</button><button data-tool="line"><b>╱</b>Line</button><button data-tool="arrow"><b>↗</b>Arrow</button>
   <button data-tool="box"><b>▭</b>Box</button><button data-tool="oval"><b>◯</b>Oval</button><button data-tool="white"><b>▯</b>Whiteout</button><button data-tool="redact"><b>■</b>Redact</button>
  </nav>
  <aside id="thumbs"></aside>
  <section id="view">
-  <div id="empty"><h2>Drop your documents here</h2><div class="muted" style="white-space:normal">PDF, images, Word, Excel, CSV and text files.<br>Works offline. Nothing is uploaded.</div>
+  <div id="empty"><h2>Drop your documents here</h2><div class="muted" style="white-space:normal">PDF, images, Word, Excel, PowerPoint (.pptx), CSV and text files.<br>Works offline. Nothing is uploaded.</div>
    <label class="btn primary" for="file">Open files</label> <button id="blankStart" class="btn">Start a blank page</button></div>
   <div id="page" hidden><canvas id="cv"></canvas><div id="layer"></div></div>
  </section>
@@ -95,6 +95,7 @@ dialog::backdrop{background:#1c223366}#sig{border:1px dashed #9aa3b2;border-radi
    <div class="row"><button id="rotL">⟲ Left</button><button id="rotR">⟳ Right</button></div>
    <h4>Ticked pages</h4>
    <button id="tickAll" class="wide">Tick or untick all</button><button id="rotTicked" class="wide">Rotate ticked</button><button id="delTicked" class="wide">Delete ticked</button>
+   <h4>Image tools (this page)</h4><button data-tool="crop" class="wide">Crop</button><button id="adjBtn" class="wide">Brightness, contrast, grey</button><button id="toJpg2" class="wide">Resize and save as image</button>
    <h4>Order</h4><button id="reverse" class="wide">Reverse page order</button>
    <p class="muted" style="white-space:normal">Drag thumbnails to reorder. Open more files to merge them.</p>
   </div>
@@ -20680,17 +20681,18 @@ async function loadFiles(files){
     try{
       const ext=f.name.split('.').pop().toLowerCase(), buf=new Uint8Array(await f.arrayBuffer());
       if(ext==='pdf')await addSource(buf);
-      else if(/^(png|jpe?g|webp|gif|bmp)$/.test(ext))await addSource(await imageToPdf(f));
+      else if(/^(png|jpe?g|webp|gif|bmp)$/.test(ext)){await addSource(await imageToPdf(f));sources[sources.length-1].px=(await createImageBitmap(f)).width}
       else if(ext==='docx'){const r=await mammoth.convertToHtml({arrayBuffer:buf.buffer});await addSource(await blocksToPdf(htmlBlocks(r.value)))}
       else if(/^(xlsx|xls|csv)$/.test(ext)){const wb=XLSX.read(buf,{type:'array'});const b=[];for(const n of wb.SheetNames){b.push({t:n,size:15,bold:true});for(const row of XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''}))b.push({cells:row.map(String),size:9})}await addSource(await blocksToPdf(b,true))}
+      else if(ext==='pptx')await addSource(await pptxToPdf(buf));
       else if(/^(txt|md)$/.test(ext))await addSource(await blocksToPdf(new TextDecoder().decode(buf).split('\n').map(t=>({t,size:11}))));
-      else throw new Error('this file type is not supported. Save old .doc or .ppt files as PDF first');
+      else throw new Error('this file type is not supported. Save old .doc or .ppt files as .docx, .pptx or PDF first');
       say('Added '+f.name+'.');
     }catch(e){say('Could not open '+f.name+': '+(e.name==='PasswordException'?'it is password protected':e.message))}
   }
   await refresh();
 }
-async function imageCanvas(blob){const bm=await createImageBitmap(blob);const k=Math.min(1,2400/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=bm.width*k;c.height=bm.height*k;c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return c}
+async function imageCanvas(blob){const bm=await createImageBitmap(blob);const k=Math.min(1,5000/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=bm.width*k;c.height=bm.height*k;c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return c}
 async function imageToPdf(blob){const c=await imageCanvas(blob);const d=await PDFDocument.create();const im=await d.embedPng(c.toDataURL('image/png'));const k=Math.min(1,842/Math.max(c.width,c.height));const p=d.addPage([c.width*k,c.height*k]);p.drawImage(im,{x:0,y:0,width:c.width*k,height:c.height*k});return d.save()}
 function htmlBlocks(html){
   const out=[],body=new DOMParser().parseFromString(html,'text/html').body;
@@ -20845,14 +20847,14 @@ $('#layer').addEventListener('pointerdown',e=>{
   e.preventDefault();snap();
   if(tool==='text'){const o={id:uid(),type:'text',x,y:y-style.size*.6,text:'',...style};p.objects.push(o);sel=o;setTool('select').then(()=>focusText(o));return}
   const ink=style.color==='#111111'?'#1a3fb0':style.color,w=+$('#width').value||2,shape=['draw','line','arrow'].includes(tool);
-  const o=shape?{id:uid(),type:'draw',pts:[[x,y]],color:ink,width:w}:{id:uid(),type:tool,x,y,w:1,h:1,width:w,color:{white:'#ffffff',mark:'#ffe600',redact:'#000000'}[tool]||ink};
+  const o=shape?{id:uid(),type:'draw',pts:[[x,y]],color:ink,width:w}:{id:uid(),type:tool,x,y,w:1,h:1,width:w,color:{white:'#ffffff',mark:'#ffe600',crop:'rgba(51,85,224,.25)',redact:'#000000'}[tool]||ink};
   const kind=tool;p.objects.push(o);
   track(ev=>{const [a,b]=pt(ev);
     if(kind==='draw')o.pts.push([a,b]);
     else if(kind==='line')o.pts=[[x,y],[a,b]];
     else if(kind==='arrow'){const t=Math.atan2(b-y,a-x),h=8+w*2,q=d=>[a-h*Math.cos(t+d),b-h*Math.sin(t+d)];o.pts=[[x,y],[a,b],q(.45),[a,b],q(-.45)]}
     else Object.assign(o,{x:Math.min(x,a),y:Math.min(y,b),w:Math.abs(a-x),h:Math.abs(b-y)});renderLayer()},
-    ()=>{if(shape?o.pts.length<2:o.w<3&&o.h<3)p.objects.splice(p.objects.indexOf(o),1);else sel=o;renderLayer()});
+    ()=>{if(kind==='crop'){p.objects.splice(p.objects.indexOf(o),1);history.pop();if(o.w>10&&o.h>10)cropTo(o);else renderLayer();return}if(shape?o.pts.length<2:o.w<3&&o.h<3)p.objects.splice(p.objects.indexOf(o),1);else sel=o;renderLayer()});
 });
 function setTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));return renderLayer()}
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{setTool(b.dataset.tool);if(b.dataset.tool==='redact')say('Drag over what must be removed. Redacted pages are saved as images so the content cannot be recovered.');if(b.dataset.tool==='edit')say('Click any outlined line and type. Drag the blue square to move it.')});
@@ -21016,10 +21018,54 @@ const size=async p=>{const pg=await getPage(p),v=pg.getViewport({scale:1,rotatio
 function artwork(text,color,angle,border){const c=document.createElement('canvas'),x=c.getContext('2d'),font='bold 72px Arial,sans-serif';x.font=font;const w=x.measureText(text).width+48,h=110,a=angle*Math.PI/180;
   c.width=Math.ceil(Math.abs(w*Math.cos(a))+Math.abs(h*Math.sin(a)));c.height=Math.ceil(Math.abs(w*Math.sin(a))+Math.abs(h*Math.cos(a)));
   x.translate(c.width/2,c.height/2);x.rotate(a);x.font=font;x.fillStyle=x.strokeStyle=color;x.textAlign='center';x.textBaseline='middle';x.fillText(text,0,4);if(border){x.lineWidth=7;x.strokeRect(-w/2+6,-h/2+6,w-12,h-12)}return c}
+/* turn any picture into a stamp: drop the white background, optionally recolour it like rubber-stamp ink */
+async function pictureStamp(blob,opt){
+  const c=await imageCanvas(blob),x=c.getContext('2d'),im=x.getImageData(0,0,c.width,c.height),d=im.data,ink=[1,3,5].map(i=>parseInt(opt.color.substr(i,2),16));
+  for(let i=0;i<d.length;i+=4){const light=.299*d[i]+.587*d[i+1]+.114*d[i+2];
+    if(opt.clear&&light>200)d[i+3]=Math.round(d[i+3]*Math.max(0,(235-light)/35));
+    if(opt.ink){const dark=Math.min(1,Math.max(0,(235-light)/150)),grain=.72+Math.random()*.28;d[i]=ink[0];d[i+1]=ink[1];d[i+2]=ink[2];d[i+3]=Math.round(d[i+3]*dark*grain)}}
+  x.putImageData(im,0,0);return c.toDataURL('image/png');
+}
+/* draw words so they look like a rubber stamp: rectangle, double border or round seal */
+function stampArt(text,sub,shape,color,worn){
+  const c=document.createElement('canvas'),x=c.getContext('2d'),F=n=>`bold ${n}px Arial,"Nirmala UI",sans-serif`;
+  const width=(t,n)=>{x.font=F(n);return x.measureText(t).width};
+  if(shape==='round'){c.width=c.height=500;x.strokeStyle=x.fillStyle=color;x.textAlign='center';x.textBaseline='middle';
+    const ring=(r,w)=>{x.lineWidth=w;x.beginPath();x.arc(250,250,r,0,Math.PI*2);x.stroke()};ring(238,14);ring(218,4);ring(132,4);
+    const curve=(t,top)=>{if(!t)return;let n=46;const complex=/[\u0590-\u0DFF]/.test(t);while(n>16&&width(t,n)>(complex?220:470))n-=2;x.font=F(n);
+      if(complex){x.fillText(t,250,top?100:400);return}
+      const chars=[...t],r=175,total=chars.reduce((a,ch)=>a+x.measureText(ch).width+3,0)/r;let a=top?-Math.PI/2-total/2:Math.PI/2+total/2;
+      for(const ch of chars){const step=(x.measureText(ch).width+3)/r,m=a+(top?step:-step)/2;x.save();x.translate(250+r*Math.cos(m),250+r*Math.sin(m));x.rotate(m+(top?Math.PI/2:-Math.PI/2));x.fillText(ch,0,0);x.restore();a+=top?step:-step}};
+    curve(text,true);curve(sub,false);
+    x.font=F(70);x.fillText('\u2605',250,253);for(const a of [0,Math.PI]){x.font=F(30);x.fillText('\u25CF',250+175*Math.cos(a),250+175*Math.sin(a))}
+  }else{
+    const W=Math.ceil(Math.max(width(text,80),width(sub,40),200))+90,H=sub?200:140;c.width=W;c.height=H;x.strokeStyle=x.fillStyle=color;x.textAlign='center';x.textBaseline='middle';
+    const rect=(m,w,r)=>{x.lineWidth=w;x.beginPath();x.roundRect(m,m,W-2*m,H-2*m,r);x.stroke()};
+    if(shape!=='plain')rect(8,10,18);if(shape==='double')rect(22,4,10);
+    x.font=F(80);x.fillText(text,W/2,sub?78:H/2+4);if(sub){x.font=F(40);x.fillText(sub,W/2,148)}
+  }
+  if(worn){x.globalCompositeOperation='destination-out';for(let i=0;i<c.width*c.height/90;i++){x.globalAlpha=.25+Math.random()*.6;x.beginPath();x.arc(Math.random()*c.width,Math.random()*c.height,Math.random()*2.2,0,7);x.fill()}}
+  return c;
+}
 $('#stampBtn').onclick=async()=>{if(!pages[cur])return say('Open a document first.');
-  if(!await ask('Add a stamp','<label>Stamp<select id="st"><option>APPROVED</option><option>PAID</option><option>CONFIDENTIAL</option><option>DRAFT</option><option>REJECTED</option><option>COPY</option><option value="✓">Tick mark</option><option value="✗">Cross mark</option><option value="date">Today\'s date</option></select></label><label>Or your own words<input id="stc"></label>'))return;
-  let t=$('#stc').value.trim()||$('#st').value;const mark=t==='✓'||t==='✗';if(t==='date')t=new Date().toLocaleDateString('en-GB');
-  const color=mark?'#111111':t==='APPROVED'||t==='PAID'?'#17753a':'#b3261e';await addImage(artwork(t,color,0,!mark&&$('#st').value!=='date').toDataURL());if(mark&&sel){sel.w=sel.h=sel.w*.25;renderLayer()}};
+  let saved;try{saved=localStorage.getItem('stamp')}catch{}
+  const shown=ask('Add a stamp',`<label>Ready-made words<select id="st"><option>APPROVED</option><option>PAID</option><option>CONFIDENTIAL</option><option>DRAFT</option><option>REJECTED</option><option>COPY</option><option value="✓">Tick mark</option><option value="✗">Cross mark</option><option value="date">Today's date</option></select></label>
+    <label>Or your own words<input id="stc" placeholder="e.g. RECEIVED or your company name"></label><label>Second line (optional)<input id="sts" placeholder="e.g. a date, name or city"></label>
+    <label>Shape<select id="stshape"><option value="box">Box</option><option value="double">Double border</option><option value="round">Round seal</option><option value="plain">No border</option></select></label>
+    <label>Stamp colour<input id="stcol" type="color" value="#b3261e"></label><label><input id="stworn" type="checkbox" checked> Worn ink texture</label>
+    <div style="text-align:center;margin-bottom:10px"><canvas id="stprev" style="max-width:280px;max-height:150px"></canvas></div>
+    <details><summary>Use a picture instead</summary><label>Your picture<input id="sti" type="file" accept="image/*" style="display:block;width:100%"></label>
+    <label><input id="stclear" type="checkbox" checked> Remove white background</label><label><input id="stink" type="checkbox"> Recolour as ink stamp</label>
+    ${saved?'<label><input id="stsaved" type="checkbox"> Use my last picture stamp</label>':''}</details>`);
+  const make=()=>{let t=$('#stc').value.trim()||$('#st').value;const sub=$('#sts').value.trim(),mark=t==='✓'||t==='✗';if(t==='date')t=new Date().toLocaleDateString('en-GB');
+    return{mark,art:stampArt(t,sub,mark?'plain':$('#stshape').value,$('#stcol').value,!mark&&$('#stworn').checked)}};
+  const preview=()=>{const a=make().art,c=$('#stprev');c.width=a.width;c.height=a.height;c.getContext('2d').drawImage(a,0,0)};
+  $('#dlgBody').oninput=preview;preview();
+  const okay=await shown;$('#dlgBody').oninput=null;if(!okay)return;
+  const file=$('#sti').files[0];
+  if(file){try{const url=await pictureStamp(file,{clear:$('#stclear').checked,ink:$('#stink').checked,color:$('#stcol').value});try{localStorage.setItem('stamp',url)}catch{}await addImage(url);say('Stamp added. Drag to move it; use the corner square to resize.')}catch(e){say('Could not use that picture: '+e.message)}return}
+  if($('#stsaved')?.checked)return addImage(saved);
+  const {mark,art}=make();await addImage(art.toDataURL());if(sel){if(mark)sel.w=sel.h=sel.w*.25;renderLayer()}say('Stamp added. Drag to move it; use the corner square to resize.')};
 $('#wmBtn').onclick=async()=>{if(!pages.length)return say('Open a document first.');
   if(!await ask('Watermark on every page','<label>Words<input id="wt" value="CONFIDENTIAL" required></label><label>Colour<input id="wc" type="color" value="#888888"></label>'))return;
   const c=artwork($('#wt').value,$('#wc').value,-45),url=c.toDataURL();snap();
@@ -21070,6 +21116,96 @@ $('#split').onclick=()=>guard('Splitting',async()=>{const z=new JSZip();for(let 
 $('#allPng').onclick=()=>guard('Making images',async()=>{const z=new JSZip(),doc=await pdfjsLib.getDocument({data:(await build(pages)).slice(),verbosity:0}).promise;
   for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i),vp=pg.getViewport({scale:2}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;z.file(`page-${i}.png`,await new Promise(r=>c.toBlob(r)))}
   download(await z.generateAsync({type:'blob'}),'images.zip')});
+
+/* ---------- geo tag ---------- */
+const buildPlain=build;
+build=async(list,opt)=>{const bytes=await buildPlain(list,opt),geoMeta=list.flatMap(p=>p.objects).find(o=>o.geo)?.geo;if(!geoMeta)return bytes;const d=await PDFDocument.load(bytes);d.setSubject(geoMeta);d.setKeywords([geoMeta]);return d.save()};
+function geoArt(lines){const c=document.createElement('canvas'),x=c.getContext('2d'),F=(i)=>`${i?'':'bold '}${i?28:34}px Arial,"Nirmala UI",sans-serif`;
+  c.width=Math.ceil(Math.max(...lines.map((t,i)=>(x.font=F(i),x.measureText(t).width))))+110;c.height=lines.length*42+36;
+  x.fillStyle='rgba(20,24,34,.82)';x.beginPath();x.roundRect(0,0,c.width,c.height,16);x.fill();
+  x.fillStyle='#ff5a4d';x.beginPath();x.arc(42,46,20,Math.PI*.8,Math.PI*.2);x.lineTo(42,86);x.closePath();x.fill();x.fillStyle='#fff';x.beginPath();x.arc(42,45,7,0,7);x.fill();
+  x.textBaseline='top';lines.forEach((t,i)=>{x.font=F(i);x.fillText(t,82,20+i*42)});return c}
+$('#geoBtn').onclick=async()=>{if(!pages[cur])return say('Open a document first.');let fix=null;
+  const shown=ask('Add a geo tag',`<button type="button" id="geoGet" class="wide">📍 Get my current location</button><div id="geoMsg" class="muted" style="white-space:normal;margin-bottom:10px">Or type it below.</div>
+    <label>Place name (optional)<input id="geoPlace" placeholder="e.g. Sector 29, Gurugram"></label><label>Latitude<input id="geoLat" inputmode="decimal" required></label><label>Longitude<input id="geoLon" inputmode="decimal" required></label>
+    <label><input id="geoTime" type="checkbox" checked> Add date and time</label><label><input id="geoAll" type="checkbox"> Put on every page</label><label><input id="geoFile" type="checkbox" checked> Also save location in the PDF file details</label>`);
+  $('#geoGet').onclick=()=>{const m=$('#geoMsg');if(!navigator.geolocation)return m.textContent='This browser cannot give a location. Type it below.';m.textContent='Finding you…';
+    navigator.geolocation.getCurrentPosition(({coords:c})=>{fix={lat:c.latitude.toFixed(6),lon:c.longitude.toFixed(6),acc:Math.round(c.accuracy)};$('#geoLat').value=fix.lat;$('#geoLon').value=fix.lon;m.textContent=`Found, accurate to about ${fix.acc} m.`},
+      e=>{m.textContent=e.code===1?'Location permission was refused. Type it below.':'Could not find your location. Type it below.'},{enableHighAccuracy:true,timeout:15000})};
+  if(!await shown)return;
+  const lat=$('#geoLat').value.trim(),lon=$('#geoLon').value.trim(),place=$('#geoPlace').value.trim();
+  if(!(lat&&lon&&Math.abs(+lat)<=90&&Math.abs(+lon)<=180))return say('Enter a latitude from -90 to 90 and a longitude from -180 to 180.');
+  const fromDevice=fix&&fix.lat===lat&&fix.lon===lon,source=fromDevice?`Device location, ±${fix.acc} m`:'Location entered manually',when=$('#geoTime').checked?new Date().toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}):'';
+  const lines=[place||'Location',`Lat ${lat}, Long ${lon}`,...(when?[when]:[]),source],art=geoArt(lines),url=art.toDataURL(),every=$('#geoAll').checked,inFile=$('#geoFile').checked;
+  const meta=inFile?`Geo tag: ${place?place+'; ':''}${lat}, ${lon}${when?'; '+when:''}; ${source}`:undefined;
+  snap();for(let i=0;i<pages.length;i++){if(!every&&i!==cur)continue;const [W,H]=await size(pages[i]),w=Math.min(230,W*.6),h=w*art.height/art.width,o={id:uid(),type:'image',url,geo:meta,x:20,y:H-h-20,w,h};pages[i].objects.push(o);if(i===cur)sel=o}
+  await setTool('select');document.querySelector('#layer .obj.sel')?.scrollIntoView({block:'center'});say('Geo tag added at the bottom left. Drag to move it.')};
+
+/* ---------- image tools ---------- */
+async function pageCanvas(p,width){
+  const bytes=await build([p]),doc=await pdfjsLib.getDocument({data:bytes.slice(),verbosity:0}).promise,pg=await doc.getPage(1),base=pg.getViewport({scale:1});
+  const k=Math.min(8,(width||sources[p.s].px||base.width*2.5)/base.width),vp=pg.getViewport({scale:k}),c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;return{c,k,w:base.width,h:base.height};
+}
+async function replaceWithImage(n,canvas,wpt,hpt){
+  const d=await PDFDocument.create(),im=await d.embedPng(canvas.toDataURL('image/png'));d.addPage([wpt,hpt]).drawImage(im,{x:0,y:0,width:wpt,height:hpt});
+  const bytes=await d.save(),doc=await pdfjsLib.getDocument({data:bytes.slice(),verbosity:0}).promise;sources.push({bytes,doc,px:canvas.width});
+  pages[n]={id:pages[n].id,s:sources.length-1,i:0,rot:0,objects:[],ocr:null};sel=null;await refresh();
+}
+async function cropTo(box){
+  try{const n=cur,{c,k,w,h}=await pageCanvas(pages[n]),x=Math.max(0,box.x),y=Math.max(0,box.y),cw=Math.min(w,box.x+box.w)-x,ch=Math.min(h,box.y+box.h)-y;
+    const out=document.createElement('canvas');out.width=Math.round(cw*k);out.height=Math.round(ch*k);out.getContext('2d').drawImage(c,x*k,y*k,cw*k,ch*k,0,0,out.width,out.height);
+    snap();await setTool('select');await replaceWithImage(n,out,cw,ch);say('Cropped. The page is now an image. Use Undo to reverse.');
+  }catch(e){say('Could not crop: '+e.message)}
+}
+$('#adjBtn').onclick=async()=>{if(!pages[cur])return say('Open a document first.');
+  if(!await ask('Adjust this page','<label>Brightness<input id="ab" type="range" min="40" max="180" value="100"></label><label>Contrast<input id="ac" type="range" min="40" max="200" value="100"></label><label><input id="ag" type="checkbox"> Black and white</label><p class="muted">The page becomes an image.</p>'))return;
+  const f=`brightness(${$('#ab').value}%) contrast(${$('#ac').value}%) grayscale(${$('#ag').checked?1:0})`,n=cur,{c,w,h}=await pageCanvas(pages[n]);
+  const out=document.createElement('canvas');out.width=c.width;out.height=c.height;const x=out.getContext('2d');x.filter=f;x.drawImage(c,0,0);snap();await replaceWithImage(n,out,w,h);say('Adjusted. Use Undo to reverse.')};
+$('#toJpg').onclick=$('#toJpg2').onclick=async()=>{const p=pages[cur];if(!p)return say('Open a document first.');
+  const pg=await getPage(p),def=Math.round(sources[p.s].px||pg.getViewport({scale:2,rotation:p.rot}).width);
+  if(!await ask('Save page as image',`<label>Width in pixels (height follows)<input id="jw" type="number" min="50" max="6000" value="${def}" required></label><label>Format<select id="jf"><option value="jpeg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option></select></label><label>Quality<input id="jq" type="range" min="30" max="100" value="92"></label>`))return;
+  const width=Math.max(50,Math.min(6000,+$('#jw').value||def)),f=$('#jf').value,q=$('#jq').value/100;
+  await guard('Saving image',async()=>{const {c}=await pageCanvas(p,width);download(await new Promise(r=>c.toBlob(r,'image/'+f,q)),'page-'+(cur+1)+'.'+(f==='jpeg'?'jpg':f))})};
+
+/* ---------- PowerPoint: text, pictures and tables, positioned as on the slide ---------- */
+async function pptxToPdf(buf){
+  const zip=await JSZip.loadAsync(buf),xml=async p=>zip.file(p)?new DOMParser().parseFromString(await zip.file(p).async('string'),'application/xml'):null;
+  const all=(n,t)=>n?[...n.getElementsByTagName('*')].filter(e=>e.localName===t):[],one=(n,t)=>all(n,t)[0],kids=n=>n?[...n.children]:[],kid=(n,t)=>kids(n).find(e=>e.localName===t);
+  const join=(from,to)=>{if(to.startsWith('/'))return to.slice(1);const a=from.split('/').slice(0,-1);for(const s of to.split('/'))s==='..'?a.pop():a.push(s);return a.join('/')};
+  const rels=async p=>{const i=p.lastIndexOf('/'),r=await xml(p.slice(0,i)+'/_rels/'+p.slice(i+1)+'.rels'),m={};for(const e of all(r,'Relationship'))m[e.getAttribute('Id')]={type:e.getAttribute('Type'),path:join(p,e.getAttribute('Target'))};return m};
+  const pres=await xml('ppt/presentation.xml');if(!pres)throw new Error('this is not a valid .pptx file');
+  const sz=one(pres,'sldSz'),W=sz.getAttribute('cx')/12700,H=sz.getAttribute('cy')/12700,pr=await rels('ppt/presentation.xml');
+  const theme={},th=await xml('ppt/theme/theme1.xml');for(const e of kids(one(th,'clrScheme'))){const c=e.firstElementChild;theme[e.localName]='#'+(c.getAttribute('val')&&c.localName==='srgbClr'?c.getAttribute('val'):c.getAttribute('lastClr')||'000000')}
+  const alias={tx1:'dk1',bg1:'lt1',tx2:'dk2',bg2:'lt2'};
+  const colour=(n,d)=>{const f=kid(n,'solidFill');if(!f)return d;const c=f.firstElementChild,v=c?.getAttribute('val');return c?.localName==='srgbClr'?'#'+v:theme[alias[v]||v]||d};
+  const xfrm=n=>{const x=kid(kid(n,'spPr'),'xfrm')||kid(n,'xfrm'),o=kid(x,'off'),e=kid(x,'ext');return o&&e?{x:o.getAttribute('x')/12700,y:o.getAttribute('y')/12700,w:e.getAttribute('cx')/12700,h:e.getAttribute('cy')/12700}:null};
+  const ph=n=>one(kids(n)[0],'ph');
+  const d=await PDFDocument.create(),meas=document.createElement('canvas').getContext('2d'),place=(x,y)=>[x,H-y];
+  for(const id of all(pres,'sldId')){
+    const path=pr[id.getAttribute('r:id')].path,slide=await xml(path),sr=await rels(path),page=d.addPage([W,H]);
+    const layoutPath=Object.values(sr).find(r=>r.type.endsWith('/slideLayout'))?.path,layout=layoutPath?await xml(layoutPath):null;
+    const masterPath=layoutPath?Object.values(await rels(layoutPath)).find(r=>r.type.endsWith('/slideMaster'))?.path:null,master=masterPath?await xml(masterPath):null;
+    const bg=[slide,layout,master].map(x=>one(x,'bgPr')).find(Boolean),back=bg?colour(bg,null):null;if(back)page.drawRectangle({x:0,y:0,width:W,height:H,color:hex(back)});
+    const inherited=n=>{const p=ph(n);if(!p)return null;for(const src of [layout,master]){const m=all(src,'sp').find(s=>{const q=ph(s);return q&&((p.getAttribute('idx')&&q.getAttribute('idx')===p.getAttribute('idx'))||(q.getAttribute('type')||'body').replace('ctrTitle','title')===(p.getAttribute('type')||'body').replace('ctrTitle','title'))});const b=m&&xfrm(m);if(b)return b}return null};
+    const write=async(paras,box,defSize)=>{let y=box.y+4;for(const par of paras){const runs=all(par,'t'),text=runs.map(t=>t.textContent).join(''),rp=one(par,'rPr')||one(par,'endParaRPr');
+      const size=rp?.getAttribute('sz')?rp.getAttribute('sz')/100:defSize,o={font:'Helvetica',size,bold:rp?.getAttribute('b')==='1',italic:rp?.getAttribute('i')==='1',color:colour(rp,theme.dk1||'#000000')};
+      if(!text.trim()){y+=size*1.2;continue}meas.font=cssOf(o,size);const lines=[];let line='';for(const word of text.split(/(\s+)/)){if(line&&meas.measureText(line+word).width>box.w-8){lines.push(line.trimEnd());line=word.trimStart()}else line+=word}lines.push(line);
+      const al=kid(par,'pPr')?.getAttribute('algn');for(const l of lines){const w=meas.measureText(l).width;y+=size*1.2;await drawLine(d,page,l,o,al==='ctr'?box.x+(box.w-w)/2:al==='r'?box.x+box.w-w-4:box.x+4,y-size*.25,place,0)}}};
+    const walk=async(tree,map)=>{for(const n of kids(tree)){const t=n.localName;
+      if(t==='grpSp'){const x=kid(kid(n,'grpSpPr'),'xfrm'),g=(a,b)=>+(kid(x,a)?.getAttribute(b)||0)/12700,sx=g('ext','cx')/(g('chExt','cx')||1),sy=g('ext','cy')/(g('chExt','cy')||1);
+        await walk(n,b=>map({x:g('off','x')+(b.x-g('chOff','x'))*sx,y:g('off','y')+(b.y-g('chOff','y'))*sy,w:b.w*sx,h:b.h*sy}));continue}
+      if(!['sp','pic','graphicFrame','cxnSp'].includes(t))continue;
+      let box=xfrm(n)||inherited(n);const type=ph(n)?.getAttribute('type')||'';
+      if(!box)box=/title/i.test(type)?{x:W*.07,y:H*.08,w:W*.86,h:H*.15}:{x:W*.07,y:H*.27,w:W*.86,h:H*.65};else box=map(box);
+      if(t==='pic'){const r=sr[one(n,'blip')?.getAttribute('r:embed')];if(!r||!zip.file(r.path))continue;try{const c=await imageCanvas(new Blob([await zip.file(r.path).async('uint8array')],{type:/svg$/i.test(r.path)?'image/svg+xml':''})),img=await d.embedPng(c.toDataURL('image/png'));page.drawImage(img,{x:box.x,y:H-box.y-box.h,width:box.w,height:box.h})}catch{}}
+      else if(t==='graphicFrame'){const rows=all(n,'tr');let y=box.y;for(const row of rows){const cells=kids(row).filter(c=>c.localName==='tc'),cw=box.w/Math.max(1,cells.length),rh=Math.max(20,box.h/rows.length);
+        for(let i=0;i<cells.length;i++){page.drawRectangle({x:box.x+i*cw,y:H-y-rh,width:cw,height:rh,borderColor:hex('#999999'),borderWidth:.7});await write(all(cells[i],'p'),{x:box.x+i*cw,y,w:cw},12)}y+=rh}}
+      else{const fill=colour(kid(n,'spPr'),null);if(fill)page.drawRectangle({x:box.x,y:H-box.y-box.h,width:box.w,height:box.h,color:hex(fill)});const body=kid(n,'txBody');if(body)await write(kids(body).filter(e=>e.localName==='p'),box,/title/i.test(type)?36:18)}}};
+    await walk(one(slide,'spTree'),b=>b);
+  }
+  return d.save();
+}
 </script>
 </body>
 </html>
