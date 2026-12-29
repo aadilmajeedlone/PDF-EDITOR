@@ -3,8 +3,8 @@
 A document editor that runs in your browser. It works offline and does not upload your files.
 
 ## Use it
-- **Online:** open the GitHub Pages link for this repository (after Pages is turned on).
-- **Offline:** download `index.html` and open it in Chrome or Edge.
+- **Online:** open the GitHub Pages link for this repository. This loads fast — it only fetches a feature (OCR, Word/Excel, PowerPoint, password removal) from the internet the first time you use it.
+- **Offline:** download `pdf-editor-offline.html` and open it in Chrome or Edge. Everything is built in, so it needs the internet only once, to download the file.
 - **Windows:** download and run `installer/PDF-Editor-Setup.exe`. It is not code-signed, so Windows may warn you.
 
 ## Features
@@ -17,12 +17,15 @@ A document editor that runs in your browser. It works offline and does not uploa
 - Merge, split, reorder, rotate, duplicate and delete pages
 - English OCR for scanned pages
 - Export to PDF, Word, Excel, text and PNG
+- Remove a PDF's password when you know it (and encrypted PDFs can now be opened for editing — you're just asked for the password)
+- Remembers unsaved work and offers to restore it if the page closes by accident
+- Mobile-friendly layout, with Ctrl/Cmd + scroll-wheel zoom on desktop
 
 ## Limits
 - Edited text uses the closest standard font.
 - Word and Excel conversion keeps the text but loses much of the layout.
 - PowerPoint (`.pptx`) opens with approximate layout: text, pictures and tables only.
-- No password protection, and no old `.doc` or `.ppt` support.
+- No old `.doc` or `.ppt` support. Password removal only works when you already know the password — it can't recover one you've forgotten.
 - Text covered by an edit or whiteout can still be extracted unless you use Flatten. Use Redact for sensitive content.
 
 ## Third-party libraries
