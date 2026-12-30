@@ -15,13 +15,21 @@ A document editor that runs in your browser. It works offline and does not uploa
 - Image tools: crop, brightness, contrast, black and white, resize, save as JPG, PNG or WebP
 - Open `.docx`, Excel, CSV, text and `.pptx` files (as editable pages)
 - Merge, split, reorder, rotate, duplicate and delete pages
-- English OCR for scanned pages
+- OCR for scanned pages in English, Hindi and Urdu
+- Edit whole paragraphs with wrapping
+- Add a password, find and redact private details, compress to a chosen size
+- Clean up scans (straighten, whiten, trim) and compare two PDFs
+- Install the website as an app
 - Export to PDF, Word, Excel, text and PNG
 - Remove a PDF's password when you know it (and encrypted PDFs can now be opened for editing — you're just asked for the password)
 - Remembers unsaved work and offers to restore it if the page closes by accident
 - Mobile-friendly layout, with Ctrl/Cmd + scroll-wheel zoom on desktop
+- Keyboard shortcuts (press `?` for the list), with Tab / Shift+Tab between text boxes
 
 ## Limits
+- Find and redact can miss items, so check every page.
+- Scan clean-up does not correct perspective.
+- Hindi and Urdu scans can be edited, but saved PDFs are searchable only for English text.
 - Edited text uses the closest standard font.
 - Word and Excel conversion keeps the text but loses much of the layout.
 - PowerPoint (`.pptx`) opens with approximate layout: text, pictures and tables only.
