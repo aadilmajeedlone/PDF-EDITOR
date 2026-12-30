@@ -20,6 +20,15 @@ A document editor that runs in your browser. It works offline and does not uploa
 - Add a password, find and redact private details, compress to a chosen size
 - Clean up scans (straighten, whiten, trim) and compare two PDFs
 - Install the website as an app
+- Remove backgrounds from photos, signatures and logos, without uploading them
+- Straighten a photographed page from its four corners
+- Dark mode
+- Scan paper to PDF with a phone camera or photos
+- Add QR codes, including UPI payment codes
+- Put 2 or 4 pages on one sheet
+- Compress, watermark or password-protect many PDFs at once
+- Put both sides of an ID card on one A4 page at real size
+- Make a printable passport photo sheet with a white or light blue background
 - Export to PDF, Word, Excel, text and PNG
 - Remove a PDF's password when you know it (and encrypted PDFs can now be opened for editing — you're just asked for the password)
 - Remembers unsaved work and offers to restore it if the page closes by accident
@@ -28,7 +37,8 @@ A document editor that runs in your browser. It works offline and does not uploa
 
 ## Limits
 - Find and redact can miss items, so check every page.
-- Scan clean-up does not correct perspective.
+- Photo background removal works best with one clear subject; fine hair and soft edges may be rough.
+- Clean up scans does not correct perspective; use Straighten from four corners for that.
 - Hindi and Urdu scans can be edited, but saved PDFs are searchable only for English text.
 - Edited text uses the closest standard font.
 - Word and Excel conversion keeps the text but loses much of the layout.

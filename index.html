@@ -81,6 +81,25 @@ dialog::backdrop{background:#1c223366}#sig{border:1px dashed #9aa3b2;border-radi
 #compare canvas{width:100%;height:auto;background:#fff}
 #compare p{margin:4px 0;word-break:break-word}
 #dlgBody input[type=checkbox]{width:auto}
+:root[data-theme=dark]{--bg:#14161d;--panel:#1d202a;--soft:#181b23;--ink:#e7e9f0;--muted:#9aa1b5;--line:#323747;--accent:#6c89ff;--tint:#2a3150;color-scheme:dark}
+[data-theme=dark] :is(button,select,input,textarea,.btn){background:var(--panel)}
+[data-theme=dark] :is(button,.btn):hover{background:var(--tint)}
+[data-theme=dark] :is(.primary,.primary:hover){background:#3355e0;border-color:#3355e0;color:#fff}
+[data-theme=dark] nav button.on{background:#3355e0;color:#fff}
+[data-theme=dark] :is(.th,#empty,.menu>div,dialog){background:var(--panel);color:var(--ink)}
+[data-theme=dark] :is(#compare,#compare .cmpHead){background:var(--bg)}
+[data-theme=dark] .notice{background:#3a3320;border-color:#5c5030}
+[data-theme=dark] .tip button{background:#ffffff22}
+#bgView{display:block;margin:0 auto 10px;border:1px solid var(--line);border-radius:8px;background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/16px 16px}
+#bgView.busy{opacity:.4;cursor:progress}
+#quadBox{position:relative;margin:0 auto 12px;touch-action:none}
+#quadBox canvas,#quadBox svg{position:absolute;inset:0;width:100%;height:100%}
+#quadBox polygon{fill:#3355e022;stroke:#3355e0;stroke-width:2}
+#quadBox i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#3355e0;border:3px solid #fff;cursor:grab;box-shadow:0 1px 6px #0007}
+#dlg{max-width:min(520px,94vw)}
+#dlg input[type=file]{display:block;width:100%;margin-top:4px}
+#ppView{display:block;margin:0 auto 10px;max-height:44vh;max-width:100%;border:1px solid var(--line);touch-action:none;cursor:move}
+#ppView.busy{opacity:.5}
 </style>
 </head>
 <body>
@@ -99,6 +118,7 @@ dialog::backdrop{background:#1c223366}#sig{border:1px dashed #9aa3b2;border-radi
   <button id="toWord">Word (.docx)</button><button id="toXls">Excel (.xlsx)</button><button id="toTxt">Plain text (.txt)</button>
   <button id="toPng">This page as PNG</button><button id="toJpg">This page as JPG / resize</button><button id="allPng">All pages as PNG (ZIP)</button>
   <label><input id="flat" type="checkbox"> Flatten when saving</label></div></div>
+ <button id="themeBtn" title="Dark mode">☾</button>
  <button id="save" class="primary">Save PDF</button>
  <button id="rightToggle" class="navToggle" title="Format and document tools">▤</button>
 </header>
@@ -138,13 +158,14 @@ dialog::backdrop{background:#1c223366}#sig{border:1px dashed #9aa3b2;border-radi
    <div class="row"><button id="rotL">⟲ Left</button><button id="rotR">⟳ Right</button></div>
    <h4>Ticked pages</h4>
    <button id="tickAll" class="wide">Tick or untick all</button><button id="rotTicked" class="wide">Rotate ticked</button><button id="delTicked" class="wide">Delete ticked</button>
-   <h4>Image tools (this page)</h4><button data-tool="crop" class="wide">Crop</button><button id="adjBtn" class="wide">Brightness, contrast, grey</button><button id="toJpg2" class="wide">Resize and save as image</button>
+   <h4>Image tools (this page)</h4><button data-tool="crop" class="wide">Crop</button><button id="adjBtn" class="wide">Brightness, contrast, grey</button><button id="bgBtn" class="wide">Remove background…</button><button id="quadBtn" class="wide">Straighten from four corners…</button><button id="toJpg2" class="wide">Resize and save as image</button>
    <h4>Order</h4><button id="reverse" class="wide">Reverse page order</button>
    <p class="muted" style="white-space:normal">Drag thumbnails to reorder. Open more files to merge them.</p>
   </div>
   <div class="pane" id="tab-doc" hidden>
    <h4>Text</h4><button id="findBtn" class="wide">Find and replace</button><button id="redactFindBtn" class="wide">Find and redact…</button>
    <h4>Share</h4><button id="sizeBtn" class="wide">Compress to a size…</button><button id="cmpBtn" class="wide">Compare with another PDF…</button>
+   <h4>Create</h4><button id="camBtn" class="wide">Scan with camera or photos…</button><button id="qrBtn" class="wide">Add a QR code…</button><button id="nupBtn" class="wide">Several pages per sheet…</button><button id="batchBtn" class="wide">Batch: many PDFs…</button><button id="idBtn" class="wide">ID card on one page…</button><button id="passBtn" class="wide">Passport photo sheet…</button>
    <h4>Scans</h4><button id="scanBtn" class="wide">Clean up scans…</button><label>Reading language<select id="ocrLang" class="wide"><option value="eng">English</option><option value="hin">Hindi</option><option value="urd">Urdu</option><option value="eng+hin">English and Hindi</option><option value="eng+urd">English and Urdu</option></select></label><button id="ocr" class="wide">OCR this page</button><button id="ocrAll" class="wide">OCR all pages</button>
    <h4>Stamp every page</h4><button id="wmBtn" class="wide">Watermark</button><button id="numBtn" class="wide">Page numbers</button><button id="hfBtn" class="wide">Header or footer</button>
    <h4>Forms</h4><button id="formBtn" class="wide">Fill form fields</button>
@@ -850,6 +871,8 @@ const LIBS={
   jszip:['https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'],
   tesseract:['https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'],
   qpdf:['https://cdn.jsdelivr.net/npm/@neslinesli93/qpdf-wasm@0.3.1/dist/qpdf.js'],
+  qr:['https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'],
+  ort:['https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/ort.wasm.min.js'],
 };
 const _loadedScripts={};
 function loadScript(url){return _loadedScripts[url]||(_loadedScripts[url]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=url;s.onload=res;s.onerror=()=>rej(new Error('Could not load a tool this needs. Check your internet connection.'));document.head.append(s)}))}
@@ -1167,6 +1190,313 @@ $('#cmpBtn').onclick=()=>{
 
 /* ---------- install as an app (website only) ---------- */
 if(ONLINE&&location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- dark mode ---------- */
+(()=>{const root=document.documentElement,b=$('#themeBtn');
+  const set=d=>{root.dataset.theme=d?'dark':'light';b.textContent=d?'☀':'☾';b.title=d?'Switch to light mode':'Switch to dark mode'};
+  let saved;try{saved=localStorage.getItem('theme')}catch{}
+  set(saved?saved==='dark':matchMedia('(prefers-color-scheme: dark)').matches);
+  b.onclick=()=>{const d=root.dataset.theme!=='dark';set(d);try{localStorage.setItem('theme',d?'dark':'light')}catch{}};
+})();
+
+/* ---------- background removal ---------- */
+const gunzipTag=async id=>{const gz=Uint8Array.from(atob(document.getElementById(id).textContent),c=>c.charCodeAt(0));return new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())};
+let bgSession;
+async function bgModel(){
+  if(bgSession)return bgSession;
+  await ensureLib('ort');
+  ort.env.wasm.numThreads=1;ort.env.logLevel='error';
+  let model;
+  if(ONLINE){ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/';
+    const r=await fetch('u2netp.onnx');if(!r.ok)throw new Error('Could not download the model. Check your internet connection.');model=new Uint8Array(await r.arrayBuffer())}
+  else{const url=URL.createObjectURL(new Blob([await gunzipTag('ortWasm')],{type:'application/wasm'}));
+    ort.env.wasm.wasmPaths={'ort-wasm-simd.wasm':url,'ort-wasm.wasm':url};model=await gunzipTag('bgModelData')}
+  return bgSession=await ort.InferenceSession.create(model,{executionProviders:['wasm']});
+}
+/* returns one 0..1 value per pixel of c: how likely it is to be the subject */
+async function subjectMask(c){
+  const s=await bgModel(),N=320,t=canvasOf(N,N),x=t.getContext('2d');x.drawImage(c,0,0,N,N);
+  const d=x.getImageData(0,0,N,N).data,input=new Float32Array(3*N*N),mean=[.485,.456,.406],sd=[.229,.224,.225];
+  let max=1;for(let i=0;i<d.length;i+=4)max=Math.max(max,d[i],d[i+1],d[i+2]);
+  for(let i=0;i<N*N;i++)for(let k=0;k<3;k++)input[k*N*N+i]=(d[i*4+k]/max-mean[k])/sd[k];
+  const out=await s.run({[s.inputNames[0]]:new ort.Tensor('float32',input,[1,3,N,N])}),y=out[s.outputNames[0]].data;
+  let lo=Infinity,hi=-Infinity;for(const v of y){if(v<lo)lo=v;if(v>hi)hi=v}
+  for(let i=0;i<N*N;i++){const v=Math.round(255*(y[i]-lo)/(hi-lo||1));d[i*4]=d[i*4+1]=d[i*4+2]=v;d[i*4+3]=255}
+  x.putImageData(new ImageData(d,N,N),0,0);
+  const big=canvasOf(c.width,c.height),bx=big.getContext('2d');bx.drawImage(t,0,0,c.width,c.height);
+  const m=bx.getImageData(0,0,c.width,c.height).data,mask=new Float32Array(c.width*c.height);
+  for(let i=0;i<mask.length;i++)mask[i]=m[i*4]/255;
+  return mask;
+}
+function borderColour(c){
+  const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,px=[[],[],[]],add=(x,y)=>{const o=(y*c.width+x)*4;if(d[o+3]>20)for(let k=0;k<3;k++)px[k].push(d[o+k])};
+  for(let x=0;x<c.width;x+=3){add(x,0);add(x,c.height-1)}for(let y=0;y<c.height;y+=3){add(0,y);add(c.width-1,y)}
+  return px.map(a=>a.sort((p,q)=>p-q)[a.length>>1]??255);
+}
+function cutOut(src,strength,mask,colour){
+  const out=canvasOf(src.width,src.height),x=out.getContext('2d');x.drawImage(src,0,0);
+  const im=x.getImageData(0,0,out.width,out.height),d=im.data,s=strength/100;
+  for(let i=0,p=0;i<d.length;i+=4,p++){
+    let a;
+    if(mask){const mid=.15+.7*s;a=(mask[p]-mid+.35)/.7}
+    else{const far=Math.max(Math.abs(d[i]-colour[0]),Math.abs(d[i+1]-colour[1]),Math.abs(d[i+2]-colour[2]));a=(far-(8+s*130))/24}
+    d[i+3]=Math.round(d[i+3]*Math.min(1,Math.max(0,a)));
+  }
+  x.putImageData(im,0,0);return out;
+}
+async function sourceCanvas(url){const i=new Image();i.src=url;await i.decode();const c=canvasOf(i.naturalWidth,i.naturalHeight);c.getContext('2d').drawImage(i,0,0);return c}
+$('#bgBtn').onclick=async()=>{
+  const obj=sel&&sel.type==='image'&&pages[cur]?.objects.includes(sel)?sel:null;
+  if(!pages[cur])return say('Open a picture or document first.');
+  try{
+    const n=cur;let src,w,h;
+    if(obj)src=await sourceCanvas(obj.url);else({c:src,w,h}=await pageCanvas(pages[n]));
+    const answer=ask('Remove background',`<p class="muted" style="white-space:normal">Working on ${obj?'the selected image':'this whole page'}.</p><label>Type<select id="bgType"><option value="photo">Photo (finds the person or object, busy backgrounds too)</option><option value="plain">Plain background (signature, stamp, logo)</option></select></label><canvas id="bgView"></canvas><label>Strength<input id="bgStr" type="range" min="0" max="100" value="50"></label><label id="bgEvenRow" hidden><input type="checkbox" id="bgEven"> Even out shadows first (for signatures)</label><label><input type="checkbox" id="bgSave" checked> Also download as a transparent PNG</label>`);
+    const view=$('#bgView'),type=$('#bgType'),str=$('#bgStr'),even=$('#bgEven'),save=$('#bgSave'),okBtn=$('#dlg button[value=ok]');
+    const k=Math.min(1,420/src.width,300/src.height);view.width=Math.round(src.width*k);view.height=Math.round(src.height*k);
+    const small=canvasOf(view.width,view.height);small.getContext('2d').drawImage(src,0,0,small.width,small.height);
+    let mask=null,smallMask=null,turn=0,failed=false;
+    const whitened=c=>{const t=canvasOf(c.width,c.height);t.getContext('2d').drawImage(c,0,0);whiten(t);return t};
+    const draw=()=>{const plain=type.value==='plain',base=plain&&even.checked?whitened(small):small;
+      if(!plain&&!smallMask)return;
+      const x=view.getContext('2d');x.clearRect(0,0,view.width,view.height);x.drawImage(cutOut(base,+str.value,plain?null:smallMask,plain?borderColour(base):null),0,0)};
+    const prepare=async()=>{const mine=++turn;$('#bgEvenRow').hidden=type.value!=='plain';
+      if(type.value==='photo'&&!mask){if(okBtn)okBtn.disabled=true;view.getContext('2d').drawImage(small,0,0);view.classList.add('busy');
+        try{await new Promise(r=>setTimeout(r,50));mask=await subjectMask(src);
+          const t=canvasOf(src.width,src.height),tx=t.getContext('2d'),g=tx.createImageData(src.width,src.height);for(let i=0;i<mask.length;i++){g.data[i*4]=mask[i]*255;g.data[i*4+3]=255}tx.putImageData(g,0,0);
+          const s=canvasOf(small.width,small.height),sx=s.getContext('2d');sx.drawImage(t,0,0,s.width,s.height);const sd=sx.getImageData(0,0,s.width,s.height).data;smallMask=Float32Array.from({length:s.width*s.height},(_,i)=>sd[i*4]/255);
+        }catch(e){failed=true;say('Could not load the photo tool: '+e.message);type.value='plain';$('#bgEvenRow').hidden=false}
+        view.classList.remove('busy')}
+      if(mine===turn){if(okBtn)okBtn.disabled=false;draw()}};
+    type.onchange=prepare;str.oninput=draw;even.onchange=draw;prepare();
+    const ok=await answer;if(okBtn)okBtn.disabled=false;
+    if(!ok)return;
+    const plain=type.value==='plain';if(!plain&&!mask)return say('Still working. Try again in a moment.');
+    let base=src;if(plain&&even.checked)base=whitened(src);
+    const out=cutOut(base,+str.value,plain?null:mask,plain?borderColour(base):null),keep=save.checked;
+    if(obj){snap();obj.url=out.toDataURL('image/png');await setTool('select')}
+    else{snap();await setTool('select');await replaceWithImage(n,out,w,h)}
+    if(keep)out.toBlob(b=>download(b,'no-background.png'),'image/png');
+    say('Background removed. Use Undo to reverse.');
+  }catch(e){say('Could not remove the background: '+e.message)}
+};
+
+/* ---------- straighten from four corners ---------- */
+/* maps a w x h rectangle onto the quad q (top-left, top-right, bottom-right, bottom-left) */
+function homography(w,h,q){
+  const from=[[0,0],[w,0],[w,h],[0,h]],A=[];
+  from.forEach(([x,y],i)=>{const [u,v]=q[i];A.push([x,y,1,0,0,0,-u*x,-u*y,u],[0,0,0,x,y,1,-v*x,-v*y,v])});
+  for(let c=0;c<8;c++){let p=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];
+    for(let r=0;r<8;r++)if(r!==c){const f=A[r][c]/A[c][c];for(let j=c;j<9;j++)A[r][j]-=f*A[c][j]}}
+  return A.map((row,i)=>row[8]/row[i]);
+}
+function flatten4(src,q){
+  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  let w=Math.max(dist(q[0],q[1]),dist(q[3],q[2])),h=Math.max(dist(q[0],q[3]),dist(q[1],q[2]));
+  const k=Math.min(1,2600/Math.max(w,h));w=Math.max(1,Math.round(w*k));h=Math.max(1,Math.round(h*k));
+  const [a,b,c,d,e,f,g,i2]=homography(w,h,q),S=src.getContext('2d').getImageData(0,0,src.width,src.height).data,out=canvasOf(w,h),x=out.getContext('2d'),im=x.createImageData(w,h),D=im.data,W=src.width,H=src.height;
+  for(let y=0,o=0;y<h;y++)for(let X=0;X<w;X++,o+=4){
+    const z=g*(X+.5)+i2*(y+.5)+1,u=Math.min(W-1,Math.max(0,(a*(X+.5)+b*(y+.5)+c)/z-.5)),v=Math.min(H-1,Math.max(0,(d*(X+.5)+e*(y+.5)+f)/z-.5));
+    const u0=u|0,v0=v|0,u1=Math.min(W-1,u0+1),v1=Math.min(H-1,v0+1),fu=u-u0,fv=v-v0;
+    for(let n=0;n<4;n++)D[o+n]=(S[(v0*W+u0)*4+n]*(1-fu)+S[(v0*W+u1)*4+n]*fu)*(1-fv)+(S[(v1*W+u0)*4+n]*(1-fu)+S[(v1*W+u1)*4+n]*fu)*fv;
+  }
+  x.putImageData(im,0,0);return out;
+}
+/* shows the four-dot picker for canvas c; resolves to the flattened canvas, or null if cancelled */
+async function pickCorners(c,title,help){
+  const answer=ask(title,`<p class="muted" style="white-space:normal">${help}</p><div id="quadBox"><canvas></canvas><svg><polygon></polygon></svg></div>`);
+  const box=$('#quadBox'),view=box.querySelector('canvas'),poly=box.querySelector('polygon');
+  const s=Math.min(1,Math.min(460,innerWidth-90)/c.width,innerHeight*.55/c.height),W=Math.round(c.width*s),H=Math.round(c.height*s);
+  view.width=W;view.height=H;view.getContext('2d').drawImage(c,0,0,W,H);box.style.width=W+'px';box.style.height=H+'px';
+  const pts=[[.08,.08],[.92,.08],[.92,.92],[.08,.92]].map(([x,y])=>[x*W,y*H]);
+  const dots=pts.map((p,i)=>{const d=document.createElement('i');d.dataset.n=i;box.append(d);
+    d.onpointerdown=e=>{e.preventDefault();d.setPointerCapture(e.pointerId);d.onpointermove=ev=>{const r=box.getBoundingClientRect();pts[i]=[Math.min(W,Math.max(0,ev.clientX-r.left)),Math.min(H,Math.max(0,ev.clientY-r.top))];draw()};d.onpointerup=()=>d.onpointermove=null};return d});
+  const draw=()=>{poly.setAttribute('points',pts.map(p=>p.join(',')).join(' '));dots.forEach((d,i)=>{d.style.left=pts[i][0]+'px';d.style.top=pts[i][1]+'px'})};draw();
+  if(!await answer)return null;
+  say('Straightening…');await new Promise(r=>setTimeout(r,30));
+  return flatten4(c,pts.map(([x,y])=>[x/s,y/s]));
+}
+$('#quadBtn').onclick=async()=>{
+  if(!pages[cur])return say('Open a photo or scan first.');
+  try{
+    const n=cur,{c,k}=await pageCanvas(pages[n]),out=await pickCorners(c,'Straighten from four corners','Drag the four dots onto the corners of the paper.');
+    if(!out)return;
+    snap();await setTool('select');await replaceWithImage(n,out,out.width/k,out.height/k);
+    say('Straightened. Use Undo if you want to try again.');
+  }catch(e){say('Could not straighten: '+e.message)}
+};
+
+/* ---------- ID card on one page ---------- */
+const MM=72/25.4,A4=[595.28,841.89];
+$('#idBtn').onclick=async()=>{
+  if(!await ask('ID card on one page','<p class="muted" style="white-space:normal">Choose a photo or scan of each side. They are placed on one A4 page at real card size.</p><label>Front<input id="idF" type="file" accept="image/*" required></label><label>Back (optional)<input id="idB" type="file" accept="image/*"></label><label><input type="checkbox" id="idCorners" checked> Let me mark the corners of each card</label><label><input type="checkbox" id="idLine" checked> Thin border around each card</label>'))return;
+  const files=[$('#idF').files[0],$('#idB').files[0]].filter(Boolean),corners=$('#idCorners').checked,line=$('#idLine').checked;
+  try{
+    const sides=[];
+    for(let i=0;i<files.length;i++){
+      let c=await imageCanvas(files[i]);
+      if(corners){c=await pickCorners(c,i?'Back of the card':'Front of the card','Drag the four dots onto the corners of the card.');if(!c)return say('Cancelled.')}
+      if(c.height>c.width){const r=canvasOf(c.height,c.width),x=r.getContext('2d');x.translate(0,r.height);x.rotate(-Math.PI/2);x.drawImage(c,0,0);c=r}
+      sides.push(c);
+    }
+    const d=await PDFDocument.create(),page=d.addPage(A4),W=85.6*MM,H=53.98*MM;
+    for(let i=0;i<sides.length;i++){
+      const im=await d.embedJpg(sides[i].toDataURL('image/jpeg',.93)),x=(A4[0]-W)/2,y=A4[1]-90-H-i*(H+36);
+      page.drawImage(im,{x,y,width:W,height:H});
+      if(line)page.drawRectangle({x,y,width:W,height:H,borderWidth:.5,borderColor:PDFLib.rgb(.6,.6,.6)});
+    }
+    await loadFiles([new File([await d.save()],'id-card.pdf',{type:'application/pdf'})]);
+    say('ID card page added. Print at 100% (actual size), then Save PDF to keep it.');
+  }catch(e){say('Could not make the ID card page: '+e.message)}
+};
+
+/* ---------- passport photo sheet ---------- */
+$('#passBtn').onclick=async()=>{
+  if(!await ask('Passport photo sheet','<p class="muted" style="white-space:normal">Choose a clear, front-facing photo.</p><label>Photo<input id="ppF" type="file" accept="image/*" required></label>'))return;
+  try{
+    const src=await imageCanvas($('#ppF').files[0]);
+    const answer=ask('Position the photo','<p class="muted" style="white-space:normal">Drag the photo and use Zoom so the head sits inside the oval.</p><canvas id="ppView"></canvas><label>Zoom<input id="ppZoom" type="range" min="40" max="300" value="100"></label><label>Photo size<select id="ppSize"><option value="35x45">35 × 45 mm</option><option value="51x51">51 × 51 mm (2 × 2 inch)</option></select></label><label>Background<select id="ppBg"><option value="#ffffff">White</option><option value="#cfe4f7">Light blue</option><option value="">Keep the original</option></select></label><label>Print on<select id="ppPaper"><option value="46">4 × 6 inch photo paper</option><option value="a4">A4</option></select></label><label><input type="checkbox" id="ppJpg"> Also download one photo as JPG</label><p class="muted" style="white-space:normal">Check the size and background your form asks for.</p>');
+    const view=$('#ppView'),zoomI=$('#ppZoom'),sizeI=$('#ppSize'),bgI=$('#ppBg'),paperI=$('#ppPaper'),jpgI=$('#ppJpg'),okBtn=$('#dlg button[value=ok]');
+    let person=null,box=null,off=null;
+    const dims=()=>sizeI.value.split('x').map(Number);
+    const draw=()=>{const [mw,mh]=dims();view.width=Math.round(mw*6);view.height=Math.round(mh*6);const x=view.getContext('2d');paint(x,view.width,view.height);
+      x.strokeStyle='#3355e0';x.setLineDash([6,5]);x.lineWidth=1.5;x.beginPath();x.ellipse(view.width/2,view.height*.45,view.width*.29,view.height*.34,0,0,7);x.stroke()};
+    /* off: the source pixel at the centre of the frame; base: source pixels per frame height at 100% */
+    const paint=(x,w,h)=>{const bg=bgI.value,img=bg&&person?person:src;x.fillStyle=bg||'#fff';x.fillRect(0,0,w,h);const k=h/(box.base*100/zoomI.value);
+      x.imageSmoothingQuality='high';x.drawImage(img,w/2-off[0]*k,h/2-off[1]*k,img.width*k,img.height*k)};
+    const frame=()=>{const [mw,mh]=dims();box={base:Math.min(src.height,src.width*mh/mw)};off=off||[src.width/2,src.height/2]};
+    frame();draw();
+    view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);let l=[e.clientX,e.clientY];view.onpointermove=ev=>{const k=(box.base*100/zoomI.value)/view.getBoundingClientRect().height;off=[off[0]-(ev.clientX-l[0])*k,off[1]-(ev.clientY-l[1])*k];l=[ev.clientX,ev.clientY];draw()};view.onpointerup=()=>view.onpointermove=null};
+    zoomI.oninput=draw;bgI.onchange=draw;sizeI.onchange=()=>{frame();draw()};
+    if(okBtn)okBtn.disabled=true;view.classList.add('busy');
+    subjectMask(src).then(mask=>{
+      if(!view.isConnected)return;
+      person=cutOut(src,50,mask,null);
+      /* frame the head: find where the subject starts and how wide it is just below */
+      const W=src.width,H=src.height;let top=-1;for(let y=0;y<H&&top<0;y++){let n=0;for(let x=0;x<W;x++)if(mask[y*W+x]>.6)n++;if(n>W*.02)top=y}
+      if(top>=0){let sum=0,num=0;for(let y=top;y<Math.min(H,top+H*.15);y++)for(let x=0;x<W;x++)if(mask[y*W+x]>.6){sum+=x;num++}
+        const cx=num?sum/num:W/2;let widest=0;for(let y=top;y<Math.min(H,top+H*.2);y++){let n=0;for(let x=0;x<W;x++)if(mask[y*W+x]>.6)n++;widest=Math.max(widest,n)}
+        const [mw,mh]=dims(),frameH=Math.min(H*1.6,Math.max(widest*1.25/.68,widest*mh/mw));
+        zoomI.value=Math.round(Math.min(300,Math.max(40,box.base/frameH*100)));const fh=box.base*100/zoomI.value;off=[cx,top+fh*.39]}
+    }).catch(e=>{say('Background tool unavailable: '+e.message);bgI.value=''}).finally(()=>{view.classList.remove('busy');if(okBtn)okBtn.disabled=false;if(view.isConnected)draw()});
+    const ok=await answer;if(okBtn)okBtn.disabled=false;if(!ok)return;
+    if(bgI.value&&!person)return say('Still working. Try again in a moment.');
+    const [mw,mh]=dims(),one=canvasOf(mw/25.4*300,mh/25.4*300);paint(one.getContext('2d'),one.width,one.height);
+    const paper=paperI.value==='a4'?A4:[152.4*MM,101.6*MM],gap=2*MM,pw=mw*MM,ph=mh*MM,cols=Math.floor((paper[0]-6*MM+gap)/(pw+gap)),rows=paperI.value==='a4'?Math.min(2,Math.floor((paper[1]-6*MM+gap)/(ph+gap))):Math.floor((paper[1]-4*MM+gap)/(ph+gap));
+    const d=await PDFDocument.create(),page=d.addPage(paper),im=await d.embedJpg(one.toDataURL('image/jpeg',.95));
+    const x0=(paper[0]-cols*pw-(cols-1)*gap)/2,y0=paperI.value==='a4'?paper[1]-10*MM-ph:paper[1]-(paper[1]-rows*ph-(rows-1)*gap)/2-ph;
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x=x0+c*(pw+gap),y=y0-r*(ph+gap);page.drawImage(im,{x,y,width:pw,height:ph});page.drawRectangle({x,y,width:pw,height:ph,borderWidth:.4,borderColor:PDFLib.rgb(.65,.65,.65)})}
+    await loadFiles([new File([await d.save()],'passport-photos.pdf',{type:'application/pdf'})]);
+    if(jpgI.checked)one.toBlob(b=>download(b,'passport-photo.jpg'),'image/jpeg',.95);
+    say(`Added a sheet of ${rows*cols} photos. Print at 100% (actual size), then Save PDF to keep it.`);
+  }catch(e){say('Could not make the photo sheet: '+e.message)}
+};
+
+/* ---------- scan with the camera ---------- */
+$('#camBtn').onclick=async()=>{
+  try{
+    const shots=[];
+    for(;;){
+      if(!await ask(shots.length?`Scan: ${shots.length} page${shots.length>1?'s':''} ready`:'Scan to PDF','<p class="muted" style="white-space:normal">Take a photo or choose pictures. On a phone this can open the camera. Press Apply with nothing chosen to finish.</p><label>Photos<input id="camF" type="file" accept="image/*" multiple></label><label><input type="checkbox" id="camCorners" checked> Let me mark the corners of each page</label><label><input type="checkbox" id="camWhite" checked> Whiten the paper</label>'))break;
+      const files=[...$('#camF').files],corners=$('#camCorners').checked,white=$('#camWhite').checked;
+      if(!files.length)break;
+      for(const f of files){let c=await imageCanvas(f);
+        if(corners){c=await pickCorners(c,`Page ${shots.length+1}`,'Drag the four dots onto the corners of the paper. Cancel skips this photo.');if(!c)continue}
+        const k=Math.min(1,2200/Math.max(c.width,c.height));if(k<1){const r=canvasOf(c.width*k,c.height*k);r.getContext('2d').drawImage(c,0,0,r.width,r.height);c=r}
+        if(white)whiten(c);shots.push(c)}
+    }
+    if(!shots.length)return say('No pages scanned.');
+    const d=await PDFDocument.create();
+    for(const c of shots){const wide=c.width>c.height,[W,H]=wide?[A4[1],A4[0]]:A4,k=Math.min(W/c.width,H/c.height),im=await d.embedJpg(c.toDataURL('image/jpeg',.85));
+      d.addPage([W,H]).drawImage(im,{x:(W-c.width*k)/2,y:(H-c.height*k)/2,width:c.width*k,height:c.height*k})}
+    await loadFiles([new File([await d.save()],'scan.pdf',{type:'application/pdf'})]);
+    say(`Added ${shots.length} scanned page${shots.length>1?'s':''}. Press Save PDF to keep it.`);
+  }catch(e){say('Could not scan: '+e.message)}
+};
+
+/* ---------- several pages per sheet ---------- */
+$('#nupBtn').onclick=async()=>{
+  if(!pages.length)return say('Open a document first.');
+  if(!await ask('Several pages per sheet','<label>Pages on each A4 sheet<select id="nupN"><option>2</option><option>4</option></select></label><label><input type="checkbox" id="nupLine" checked> Border around each page</label><p class="muted" style="white-space:normal">Downloads a new PDF. Your open document stays as it is.</p>'))return;
+  const n=+$('#nupN').value,line=$('#nupLine').checked;
+  await guard('Arranging pages',async()=>{
+    const src=await PDFDocument.load(await build(pages,{flat:true})),out=await PDFDocument.create();
+    const [SW,SH]=n===2?[A4[1],A4[0]]:A4,cw=SW/2,ch=n===2?SH:SH/2,pad=14;let sheet;
+    const list=src.getPages();
+    for(let i=0;i<list.length;i++){
+      if(i%n===0)sheet=out.addPage([SW,SH]);
+      const pg=list[i],em=await out.embedPage(pg),turn=((pg.getRotation().angle%360)+360)%360,side=turn%180!==0;
+      const vw=side?em.height:em.width,vh=side?em.width:em.height,k=Math.min((cw-2*pad)/vw,(ch-2*pad)/vh),w=vw*k,h=vh*k;
+      const slot=i%n,x=(slot%2)*cw+(cw-w)/2,y=SH-(Math.floor(slot/2)+1)*ch+(ch-h)/2;
+      const at=turn===90?[x,y+h]:turn===180?[x+w,y+h]:turn===270?[x+w,y]:[x,y];
+      sheet.drawPage(em,{x:at[0],y:at[1],xScale:k,yScale:k,rotate:PDFLib.degrees(-turn)});
+      if(line)sheet.drawRectangle({x,y,width:w,height:h,borderWidth:.5,borderColor:PDFLib.rgb(.6,.6,.6)});
+    }
+    download(await out.save(),`${n}-per-page.pdf`,'application/pdf');
+  });
+};
+
+/* ---------- batch processing ---------- */
+async function shrinkPdf(bytes){
+  const doc=await pdfjsLib.getDocument({data:bytes.slice(),verbosity:0}).promise,out=await PDFDocument.create();
+  for(let n=1;n<=doc.numPages;n++){const pg=await doc.getPage(n),base=pg.getViewport({scale:1}),vp=pg.getViewport({scale:1.4}),c=canvasOf(vp.width,vp.height),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;
+    out.addPage([base.width,base.height]).drawImage(await out.embedJpg(c.toDataURL('image/jpeg',.65)),{x:0,y:0,width:base.width,height:base.height})}
+  const small=await out.save();return small.length<bytes.length?small:bytes;
+}
+async function markPdf(bytes,text){
+  const doc=await PDFDocument.load(bytes),c=canvasOf(10,10),x=c.getContext('2d'),font='bold 120px system-ui,sans-serif';
+  x.font=font;c.width=Math.ceil(x.measureText(text).width)+20;c.height=180;x.font=font;x.fillStyle='#888';x.textBaseline='middle';x.fillText(text,10,90);
+  const im=await doc.embedPng(c.toDataURL('image/png'));
+  for(const p of doc.getPages()){const {width:W,height:H}=p.getSize(),turn=((p.getRotation().angle%360)+360)%360,side=turn%180!==0,ang=Math.atan2(side?W:H,side?H:W)+turn*Math.PI/180,w=Math.hypot(W,H)*.7,h=w*c.height/c.width;
+    p.drawImage(im,{x:W/2-(w*Math.cos(ang)-h*Math.sin(ang))/2,y:H/2-(w*Math.sin(ang)+h*Math.cos(ang))/2,width:w,height:h,rotate:PDFLib.degrees(ang*180/Math.PI),opacity:.25})}
+  return doc.save();
+}
+async function lockPdf(bytes,pw){
+  const mod=await qpdfLoad();for(const f of ['/in.pdf','/out.pdf'])try{mod.FS.unlink(f)}catch{}
+  mod.FS.writeFile('/in.pdf',bytes);
+  const owner=[...crypto.getRandomValues(new Uint8Array(18))].map(b=>b.toString(36)).join('');
+  if(mod.callMain(['--encrypt',pw,owner,'256','--','/in.pdf','/out.pdf'])!==0)throw new Error('could not protect');
+  return mod.FS.readFile('/out.pdf').slice();
+}
+$('#batchBtn').onclick=async()=>{
+  if(!await ask('Batch: many PDFs at once','<label>PDF files<input id="btF" type="file" accept=".pdf" multiple required></label><label><input type="checkbox" id="btSmall"> Compress (pages become pictures)</label><label>Watermark text (optional)<input id="btMark" type="text" maxlength="60"></label><label>Password for all (optional)<input id="btPw" type="password"></label><label>Type the password again<input id="btPw2" type="password"></label>'))return;
+  const files=[...$('#btF').files],small=$('#btSmall').checked,mark=$('#btMark').value.trim(),pw=$('#btPw').value;
+  if(pw!==$('#btPw2').value)return say('The two passwords did not match. Nothing was changed.');
+  if(!small&&!mark&&!pw)return say('Choose at least one thing to do.');
+  try{
+    await ensureLib('jszip');const zip=new JSZip(),skipped=[],used=new Set();
+    for(let i=0;i<files.length;i++){
+      say(`Working on file ${i+1} of ${files.length}…`);
+      try{let b=new Uint8Array(await files[i].arrayBuffer());
+        await PDFDocument.load(b); /* stops here for locked or damaged files */
+        if(small)b=await shrinkPdf(b);if(mark)b=await markPdf(b,mark);if(pw)b=await lockPdf(b,pw);
+        let name=files[i].name;for(let k=2;used.has(name);k++)name=files[i].name.replace(/(\.pdf)?$/i,` (${k})$1`);used.add(name);zip.file(name,b);
+      }catch{skipped.push(files[i].name)}
+    }
+    if(used.size)download(await zip.generateAsync({type:'blob'}),'batch.zip');
+    say(`Finished ${used.size} of ${files.length} files.`+(skipped.length?' Skipped (locked or damaged): '+skipped.join(', '):' Check your Downloads folder.'));
+  }catch(e){say('Batch failed: '+e.message)}
+};
+
+/* ---------- QR code ---------- */
+$('#qrBtn').onclick=async()=>{
+  if(!pages[cur])return say('Open a document first.');
+  const answer=ask('Add a QR code','<label>Type<select id="qrType"><option value="text">Link or text</option><option value="upi">UPI payment</option></select></label><label id="qrTextRow">Link or text<textarea id="qrText" rows="3" maxlength="600"></textarea></label><div id="qrUpi" hidden><label>UPI ID<input id="qrVpa" type="text" placeholder="name@bank"></label><label>Name shown to the payer<input id="qrName" type="text"></label><label>Amount in rupees (optional)<input id="qrAmt" type="number" min="1" step="0.01"></label><p class="muted" style="white-space:normal">Scan it once yourself and check the name and ID before sharing.</p></div>');
+  const type=$('#qrType'),textRow=$('#qrTextRow'),upi=$('#qrUpi'),text=$('#qrText'),vpa=$('#qrVpa'),name=$('#qrName'),amt=$('#qrAmt');
+  type.onchange=()=>{textRow.hidden=type.value!=='text';upi.hidden=type.value!=='upi'};
+  if(!await answer)return;
+  try{
+    let data=text.value.trim();
+    if(type.value==='upi'){const id=vpa.value.trim();if(!/^[\w.-]+@[\w.-]+$/.test(id))return say('That UPI ID does not look right. It is usually name@bank.');
+      data='upi://pay?pa='+encodeURIComponent(id).replace('%40','@')+(name.value.trim()?'&pn='+encodeURIComponent(name.value.trim()):'')+(+amt.value>0?'&am='+(+amt.value).toFixed(2):'')+'&cu=INR'}
+    if(!data)return say('Type something for the QR code first.');
+    await ensureLib('qr');qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];
+    const q=qrcode(0,'M');q.addData(data);q.make();
+    const n=q.getModuleCount(),cell=8,quiet=4,c=canvasOf((n+2*quiet)*cell,(n+2*quiet)*cell),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#000';
+    for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+quiet)*cell,(r+quiet)*cell,cell,cell);
+    await addImage(c.toDataURL('image/png'));say('QR code added. Drag to move it, or pull the corner to resize.');
+  }catch(e){say('Could not make the QR code: '+e.message)}
+};
 </script>
 </body>
 </html>
